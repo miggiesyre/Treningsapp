@@ -57,13 +57,14 @@ export function SettingsSheet({ theme, role, onClose }: { theme: Theme; role: Ro
                 <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 600 }}>Kobles til av Miguel</span>
               </div>
             )}
-            <div>
-              <span style={{ display: 'flex', flexDirection: 'column' }}>
+            {role === 'athlete' ? (
+              <GarminRow />
+            ) : (
+              <div>
                 <span style={{ fontSize: 16 }}>Garmin</span>
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>Søvn, vekt og HRV</span>
-              </span>
-              <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 600 }}>Kommer senere</span>
-            </div>
+                <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 600 }}>Kobles til av Miguel</span>
+              </div>
+            )}
           </div>
         </div>
         <form action={signOut}>
@@ -133,6 +134,50 @@ function StravaRow() {
           </button>
           <button onClick={off} disabled={busy} style={{ border: 0, background: 'none', fontSize: 15, color: 'var(--muted)', cursor: 'pointer', padding: 0 }}>
             Koble fra
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Garmin: Personal API key set on the server; sync now pulls the last 28 days. */
+function GarminRow() {
+  const toast = useToast();
+  const [state, setState] = useState<'loading' | 'on' | 'off'>('loading');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    fetch('/api/garmin/status', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j) => setState(j.connected ? 'on' : 'off'))
+      .catch(() => setState('off'));
+  }, []);
+  const sync = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch('/api/garmin/sync', { method: 'POST' });
+      if (!r.ok) throw new Error();
+      const j = await r.json();
+      toast(`Synket ${j.days} ${j.days === 1 ? 'dag' : 'dager'} fra Garmin`);
+    } catch {
+      toast('Garmin-synk feilet – prøv igjen');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div style={{ flexWrap: 'wrap', gap: 8 }}>
+      <span style={{ display: 'flex', flexDirection: 'column' }}>
+        <span style={{ fontSize: 16 }}>Garmin</span>
+        <span style={{ fontSize: 13, color: 'var(--muted)' }}>Søvn, HRV, hvilepuls, vekt og VO2 maks</span>
+      </span>
+      {state === 'loading' && <span style={{ fontSize: 15, color: 'var(--muted)' }}>…</span>}
+      {state === 'off' && <span style={{ fontSize: 15, color: 'var(--muted)', fontWeight: 600 }}>Ikke satt opp</span>}
+      {state === 'on' && (
+        <span style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+          <span style={{ fontSize: 15, color: 'var(--ok)', fontWeight: 600 }}>✓ Tilkoblet</span>
+          <button onClick={sync} disabled={busy} style={{ border: 0, background: 'none', fontSize: 15, fontWeight: 600, cursor: 'pointer', padding: 0 }}>
+            Synk nå
           </button>
         </span>
       )}
